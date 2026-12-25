@@ -110,3 +110,23 @@ pre {
 
 /* Keep a little space between the article byline and its introduction. */
 .article-byline{margin-bottom:14px!important}
+
+
+/* Keep mobile navigation on one horizontally scrollable row. */
+@media (max-width: 480px) {
+  .nav nav {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .nav nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav nav a {
+    flex: 0 0 auto;
+  }
+}
