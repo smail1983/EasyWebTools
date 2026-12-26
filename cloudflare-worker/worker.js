@@ -1,35 +1,83 @@
-// Cloudflare Worker for EasyWebTools AI
-// Add OPENROUTER_API_KEY as a Worker secret. Never put the key in the website code.
-const ALLOWED_ORIGINS = new Set(["https://easywebtools.site", "https://www.easywebtools.site"]);
+// EasyWebTools AI - secure OpenRouter proxy
+// Store OPENROUTER_API_KEY only as a Cloudflare Worker secret.
+const ALLOWED_ORIGINS = new Set([
+  "https://easywebtools.site",
+  "https://www.easywebtools.site"
+]);
+
+function response(data, status, headers) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json; charset=utf-8" }
+  });
+}
+
 function cors(origin) {
-  const allowed = ALLOWED_ORIGINS.has(origin) ? origin : "https://easywebtools.site";
+  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://easywebtools.site";
   return {
-    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin"
   };
 }
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const headers = cors(origin);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    if (origin && !ALLOWED_ORIGINS.has(origin)) return Response.json({ error: "Origin not allowed" }, { status: 403, headers });
-    if (new URL(request.url).pathname !== "/api/chat") return Response.json({ error: "Not found" }, { status: 404, headers });
-    if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405, headers });
-    if (!env.OPENROUTER_API_KEY) return Response.json({ error: "AI service is not configured" }, { status: 503, headers });
-    let body;
-    try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400, headers }); }
-    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
-      return Response.json({ error: "Invalid conversation length" }, { status: 400, headers });
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers });
     }
-    const messages = body.messages.map(m => {
-      if (!m || !["user", "assistant"].includes(m.role) || typeof m.content !== "string") throw new Error("Invalid message");
-      if (m.content.length > 4000) throw new Error("Message too long");
-      return { role: m.role, content: m.content };
-    });
-    if (messages[messages.length - 1].role !== "user") return Response.json({ error: "Last message must be from the user" }, { status: 400, headers });
+    if (origin && !ALLOWED_ORIGINS.has(origin)) {
+      return response({ error: "Origin not allowed" }, 403, headers);
+    }
+
+    const url = new URL(request.url);
+    if (url.pathname === "/" && request.method === "GET") {
+      return response({ status: "ok", service: "EasyWebTools AI", provider: "OpenRouter" }, 200, headers);
+    }
+    if (url.pathname !== "/api/chat") {
+      return response({ error: "Not found" }, 404, headers);
+    }
+    if (request.method !== "POST") {
+      return response({ error: "Method not allowed" }, 405, headers);
+    }
+    if (!env.OPENROUTER_API_KEY) {
+      return response({ error: "AI service is not configured. Add OPENROUTER_API_KEY in Worker secrets." }, 503, headers);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return response({ error: "Invalid JSON request" }, 400, headers);
+    }
+
+    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
+      return response({ error: "Conversation must contain between 1 and 12 messages." }, 400, headers);
+    }
+
+    const messages = [];
+    for (const item of body.messages) {
+      if (!item || !["user", "assistant"].includes(item.role) ||
+          typeof item.content !== "string" || !item.content.trim() ||
+          item.content.length > 4000) {
+        return response({ error: "Invalid message format or message too long." }, 400, headers);
+      }
+      messages.push({ role: item.role, content: item.content.trim() });
+    }
+
+    if (messages[0].role !== "user" || messages[messages.length - 1].role !== "user") {
+      return response({ error: "Conversation must start and end with a user message." }, 400, headers);
+    }
+    for (let i = 1; i < messages.length; i++) {
+      if (messages[i].role === messages[i - 1].role) {
+        return response({ error: "Invalid conversation order. Start a new chat and try again." }, 400, headers);
+      }
+    }
+
     try {
       const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
@@ -41,18 +89,32 @@ export default {
         },
         body: JSON.stringify({
           model: "openrouter/free",
-          messages: [{ role: "system", content: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user. Be accurate, concise, and transparent when uncertain." }, ...messages],
+          messages: [
+            {
+              role: "system",
+              content: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain."
+            },
+            ...messages
+          ],
           max_tokens: 900,
           temperature: 0.7
         })
       });
-      const data = await upstream.json();
-      if (!upstream.ok) return Response.json({ error: data?.error?.message || "AI provider temporarily unavailable" }, { status: upstream.status, headers });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        const message = data?.error?.message || "OpenRouter is temporarily unavailable. Please try again.";
+        return response({ error: message }, upstream.status, headers);
+      }
+
       const reply = data?.choices?.[0]?.message?.content;
-      if (typeof reply !== "string" || !reply.trim()) return Response.json({ error: "The model returned an empty response" }, { status: 502, headers });
-      return Response.json({ reply, model: data.model || "openrouter/free" }, { headers });
-    } catch (error) {
-      return Response.json({ error: "Could not reach the AI provider" }, { status: 502, headers });
+      if (typeof reply !== "string" || !reply.trim()) {
+        return response({ error: "The AI model returned an empty response. Please try again." }, 502, headers);
+      }
+
+      return response({ reply: reply.trim(), model: data.model || "openrouter/free" }, 200, headers);
+    } catch {
+      return response({ error: "Could not reach OpenRouter. Check your connection and try again." }, 502, headers);
     }
   }
 };
