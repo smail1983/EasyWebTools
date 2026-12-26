@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EasyWebTools AI — مساعد الذكاء الاصطناعي المجاني</title>
+<meta name="description" content="تحدث مع مساعد EasyWebTools AI لطرح الأسئلة وكتابة النصوص والتلخيص والترجمة والمساعدة في البرمجة.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://easywebtools.site/ai-chat.html">
+<meta name="theme-color" content="#0b1020">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#111a2e;--panel2:#18243b;--line:#263653;--text:#edf3ff;--muted:#9eacc4;--accent:#7c9cff;--accent2:#9a7cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b2a4b 0,transparent 55%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;min-height:100vh}
+a{color:inherit;text-decoration:none}.top{height:68px;border-bottom:1px solid #ffffff12;background:#0b1020d9;display:flex;align-items:center;justify-content:space-between;padding:0 max(18px,calc((100% - 1100px)/2));position:sticky;top:0;z-index:3;backdrop-filter:blur(12px)}
+.brand{font-weight:800;font-size:19px;display:flex;gap:10px;align-items:center}.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:white}
+.back{color:var(--muted);font-size:14px}.wrap{max-width:900px;margin:0 auto;padding:34px 16px 22px}.intro{text-align:center;margin:12px 0 25px}.pill{display:inline-flex;border:1px solid #526da8;background:#24375b66;color:#c8d7ff;padding:6px 12px;border-radius:99px;font-size:12px}.intro h1{font-size:clamp(27px,5vw,42px);margin:14px 0 8px;letter-spacing:-1px}.intro p{color:var(--muted);margin:0;font-size:15px}
+.chat{background:#0f1729;border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 25px 80px #0005}.chat-head{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--line);background:#121d32}.status{display:flex;align-items:center;gap:9px;font-weight:700}.dot{width:9px;height:9px;background:#43d69b;border-radius:50%;box-shadow:0 0 12px #43d69b88}.model{font-size:12px;color:#c7d5f4;background:#263653;padding:6px 10px;border-radius:20px}
+.messages{height:min(54vh,510px);min-height:310px;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:17px}.welcome{text-align:center;margin:auto;max-width:520px}.welcome .spark{font-size:36px}.welcome h2{margin:10px 0 6px;font-size:23px}.welcome p{color:var(--muted);line-height:1.8;margin:0}
+.msg{max-width:85%;padding:13px 16px;border-radius:17px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}.user{align-self:flex-start;background:#293b63;border-bottom-right-radius:5px}.assistant{align-self:flex-end;background:#18243b;border:1px solid #2b3b59;border-bottom-left-radius:5px}.msg small{display:block;color:#9eacc4;font-size:11px;margin-bottom:4px}.typing{color:var(--muted);font-size:13px;padding:0 22px 12px;display:none}
+.suggestions{display:flex;gap:9px;flex-wrap:wrap;padding:0 18px 15px}.suggestions button{background:#17243a;border:1px solid #2c3e5d;color:#cbd8ef;border-radius:99px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.suggestions button:hover{border-color:var(--accent)}
+.composer{border-top:1px solid var(--line);padding:14px;background:#111a2e}.inputrow{display:flex;align-items:flex-end;gap:10px;background:#0b1324;border:1px solid #30415f;border-radius:17px;padding:9px}.inputrow:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #7c9cff20}textarea{flex:1;resize:none;min-height:44px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;padding:10px;line-height:1.6}textarea::placeholder{color:#7f8da6}.send{border:0;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;width:45px;height:45px;font-size:20px;cursor:pointer}.send:disabled{opacity:.45;cursor:not-allowed}.hint{display:flex;justify-content:space-between;gap:10px;color:#8391aa;font-size:11px;padding:9px 4px 0}.clear{background:none;border:0;color:#aab8d0;cursor:pointer;font:inherit;font-size:12px}
+.note{color:#8492aa;font-size:12px;line-height:1.8;text-align:center;margin:16px auto;max-width:700px}.setup{display:none;margin:14px 0 0;border:1px solid #755c2a;background:#352b16;color:#f4dfad;border-radius:12px;padding:12px;font-size:13px;line-height:1.8}
+footer{text-align:center;color:#74829a;padding:20px;font-size:12px}
+@media(max-width:600px){.top{height:58px}.wrap{padding:22px 10px}.messages{height:53vh;padding:15px;min-height:290px}.msg{max-width:94%}.chat{border-radius:17px}.intro p{font-size:13px}.hint{font-size:10px}}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/"><span class="logo">✦</span> EasyWebTools AI</a><a class="back" href="/">العودة للموقع ←</a></header>
+<main class="wrap">
+<section class="intro"><span class="pill">✦ مساعد ذكي مجاني</span><h1>كيف يمكنني مساعدتك اليوم؟</h1><p>اسأل، اكتب، ترجم، لخّص أو اطلب المساعدة في البرمجة.</p></section>
+<section class="chat" aria-label="محادثة الذكاء الاصطناعي">
+<div class="chat-head"><div class="status"><span class="dot"></span> EasyWebTools AI</div><span class="model">نموذج مجاني متاح</span></div>
+<div class="messages" id="messages" aria-live="polite"><div class="welcome" id="welcome"><div class="spark">✧</div><h2>مرحبا بك! 👋</h2><p>أنا مساعد EasyWebTools AI. اكتب سؤالك وسأحاول مساعدتك. يمكنك البدء بأحد الاقتراحات التالية.</p></div></div>
+<div class="typing" id="typing">يفكر الآن…</div>
+<div class="suggestions" id="suggestions"><button type="button" data-prompt="اكتب لي مقدمة احترافية لمقال عن الذكاء الاصطناعي">✍️ كتابة مقال</button><button type="button" data-prompt="ترجم هذه الجملة إلى الإنجليزية: مرحبا بك في موقعنا">🌍 ترجمة</button><button type="button" data-prompt="اشرح لي أساسيات تحسين محركات البحث SEO">🔎 SEO</button><button type="button" data-prompt="ساعدني في كتابة كود HTML لصفحة بسيطة">💻 برمجة</button></div>
+<div class="composer"><form id="chatForm"><div class="inputrow"><textarea id="prompt" rows="1" maxlength="4000" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" required></textarea><button class="send" id="send" type="submit" aria-label="إرسال">➤</button></div><div class="hint"><span>Enter للإرسال · Shift + Enter لسطر جديد</span><button class="clear" type="button" id="clear">محادثة جديدة ↻</button></div></form></div>
+</section>
+<div class="setup" id="setup">تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى، أو أعد المحاولة بعد قليل.</div>
+<p class="note">قد تختلف جودة الإجابات وتوفر الخدمة حسب النموذج المجاني وحدود الاستخدام. لا تشارك كلمات المرور أو المعلومات الشخصية الحساسة.</p>
+</main>
+<footer>© 2026 EasyWebTools · AI Assistant</footer>
+<script>
+const API_URL = "https://easywebtools-ai-api.smail1smail123smail.workers.dev/api/chat";
+const form=document.getElementById("chatForm"),input=document.getElementById("prompt"),messages=document.getElementById("messages"),send=document.getElementById("send"),typing=document.getElementById("typing"),welcome=document.getElementById("welcome"),suggestions=document.getElementById("suggestions"),setup=document.getElementById("setup");
+let history=[];
+function addMessage(role,text){if(welcome)welcome.remove();suggestions.style.display="none";const el=document.createElement("div");el.className="msg "+(role==="user"?"user":"assistant");const label=document.createElement("small");label.textContent=role==="user"?"أنت":"EasyWebTools AI";const body=document.createElement("div");body.textContent=text;el.append(label,body);messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return body}
+function resize(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight,150)+"px"}
+input.addEventListener("input",resize);
+input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+suggestions.addEventListener("click",e=>{const b=e.target.closest("button[data-prompt]");if(b){input.value=b.dataset.prompt;resize();input.focus()}});
+document.getElementById("clear").addEventListener("click",()=>{history=[];messages.innerHTML='<div class="welcome" id="welcome"><div class="spark">✧</div><h2>محادثة جديدة</h2><p>ما الذي تريد أن نتحدث عنه؟</p></div>';suggestions.style.display="flex";});
+form.addEventListener("submit",async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;addMessage("user",text);history.push({role:"user",content:text});input.value="";resize();send.disabled=true;typing.style.display="block";
+try{if(API_URL.includes("YOUR-WORKER-NAME"))throw new Error("لم يتم إعداد خادم الذكاء الاصطناعي بعد.");const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-12)})});const data=await response.json();if(!response.ok)throw new Error(data.error||"تعذر الاتصال بالخدمة.");const answer=data.reply||"لم يصل رد من النموذج.";history.push({role:"assistant",content:answer});addMessage("assistant",answer)}
+catch(err){addMessage("assistant","تنبيه: "+err.message);if(API_URL.includes("YOUR-WORKER-NAME"))setup.style.display="block"}
+finally{typing.style.display="none";send.disabled=false;input.focus()}
+});
+</script>
+</body></html>
