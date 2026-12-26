@@ -58,47 +58,65 @@ export default {
       return Response.json({ error: "Last message must be from the user" }, { status: 400, headers });
     }
 
-    try {
-      const upstream = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-        {
-          method: "POST",
-          headers: {
-            "x-goog-api-key": env.GEMINI_API_KEY,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{
-                text: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when the user writes Arabic. Be accurate, concise, and transparent when uncertain."
-              }]
+    const models = ["gemini-3.8-flash", "gemini-3.7-flash"];
+    let lastStatus = 503;
+    let lastMessage = "Gemini is temporarily busy. Please try again in a moment.";
+
+    for (const model of models) {
+      try {
+        const upstream = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "x-goog-api-key": env.GEMINI_API_KEY,
+              "Content-Type": "application/json"
             },
-            contents,
-            generationConfig: {
-              maxOutputTokens: 900,
-              temperature: 0.7
-            }
-          })
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{
+                  text: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when the user writes Arabic. Be accurate, concise, and transparent when uncertain."
+                }]
+              },
+              contents,
+              generationConfig: {
+                maxOutputTokens: 900,
+                temperature: 0.7
+              }
+            })
+          }
+        );
+
+        const data = await upstream.json().catch(() => ({}));
+        if (upstream.ok) {
+          const reply = data?.candidates?.[0]?.content?.parts
+            ?.map((part) => part.text || "")
+            .join("")
+            .trim();
+
+          if (reply) return Response.json({ reply, model }, { headers });
+          lastStatus = 502;
+          lastMessage = "Gemini returned an empty response. Please try again.";
+          continue;
         }
-      );
 
-      const data = await upstream.json();
-      if (!upstream.ok) {
-        const message = data?.error?.message || "Gemini is temporarily unavailable.";
-        return Response.json({ error: message }, { status: upstream.status, headers });
+        lastStatus = upstream.status;
+        lastMessage = data?.error?.message || "Gemini is temporarily unavailable.";
+
+        // Retry on another supported Flash model for temporary overload/rate limits.
+        if (![408, 429, 500, 502, 503, 504].includes(upstream.status)) {
+          return Response.json({ error: lastMessage }, { status: upstream.status, headers });
+        }
+      } catch {
+        lastStatus = 502;
+        lastMessage = "Could not reach Gemini. Please try again.";
       }
+    }
 
-      const reply = data?.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || "")
-        .join("")
-        .trim();
-
-      if (!reply) {
-        return Response.json({ error: "Gemini returned an empty response. Please try again." }, { status: 502, headers });
-      }
-
-      return Response.json({ reply, model: "gemini-3.8-flash" }, { headers });
-    } catch {
+    return Response.json({
+      error: "المساعد مشغول حالياً. حاول مرة أخرى بعد قليل.",
+      details: lastMessage
+    }, { status: lastStatus >= 400 && lastStatus <= 599 ? lastStatus : 503, headers }); catch {
       return Response.json({ error: "Could not reach the Gemini API. Please try again." }, { status: 502, headers });
     }
   }
