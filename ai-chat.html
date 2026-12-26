@@ -34,12 +34,12 @@ footer{text-align:center;color:#74829a;padding:20px;font-size:12px}
 <div class="suggestions" id="suggestions"><button type="button" data-prompt="اكتب لي مقدمة احترافية لمقال عن الذكاء الاصطناعي">✍️ كتابة مقال</button><button type="button" data-prompt="ترجم هذه الجملة إلى الإنجليزية: مرحبا بك في موقعنا">🌍 ترجمة</button><button type="button" data-prompt="اشرح لي أساسيات تحسين محركات البحث SEO">🔎 SEO</button><button type="button" data-prompt="ساعدني في كتابة كود HTML لصفحة بسيطة">💻 برمجة</button></div>
 <div class="composer"><form id="chatForm"><div class="inputrow"><textarea id="prompt" rows="1" maxlength="4000" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" required></textarea><button class="send" id="send" type="submit" aria-label="إرسال">➤</button></div><div class="hint"><span>Enter للإرسال · Shift + Enter لسطر جديد</span><button class="clear" type="button" id="clear">محادثة جديدة ↻</button></div></form></div>
 </section>
-<div class="setup" id="setup">واجهة المحادثة جاهزة، لكن لم يتم ربط خادم الذكاء الاصطناعي بعد. يلزم إعداد Cloudflare Worker وإضافة مفتاح OpenRouter كسرّ في الخادم، وليس هنا في الصفحة.</div>
+<div class="setup" id="setup">تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى، أو أعد المحاولة بعد قليل.</div>
 <p class="note">قد تختلف جودة الإجابات وتوفر الخدمة حسب النموذج المجاني وحدود الاستخدام. لا تشارك كلمات المرور أو المعلومات الشخصية الحساسة.</p>
 </main>
 <footer>© 2026 EasyWebTools · AI Assistant</footer>
 <script>
-const API_URL = "https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/chat";
+const API_URL = "https://easywebtools-ai-api.smail1smail123smail.workers.dev/api/chat";
 const form=document.getElementById("chatForm"),input=document.getElementById("prompt"),messages=document.getElementById("messages"),send=document.getElementById("send"),typing=document.getElementById("typing"),welcome=document.getElementById("welcome"),suggestions=document.getElementById("suggestions"),setup=document.getElementById("setup");
 let history=[];
 function addMessage(role,text){if(welcome)welcome.remove();suggestions.style.display="none";const el=document.createElement("div");el.className="msg "+(role==="user"?"user":"assistant");const label=document.createElement("small");label.textContent=role==="user"?"أنت":"EasyWebTools AI";const body=document.createElement("div");body.textContent=text;el.append(label,body);messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return body}
