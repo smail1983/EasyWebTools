@@ -39,7 +39,7 @@ footer{text-align:center;color:#74829a;padding:20px;font-size:12px}
 </main>
 <footer>© 2026 EasyWebTools · AI Assistant</footer>
 <script>
-const API_URL = "https://123smail.workers.dev/api/chat";
+const API_URL = "https://easywebtools-ai-api.smail1smail123smail.workers.dev/api/chat";
 const form=document.getElementById("chatForm"),input=document.getElementById("prompt"),messages=document.getElementById("messages"),send=document.getElementById("send"),typing=document.getElementById("typing"),welcome=document.getElementById("welcome"),suggestions=document.getElementById("suggestions"),setup=document.getElementById("setup");
 let history=[];
 function addMessage(role,text){if(welcome)welcome.remove();suggestions.style.display="none";const el=document.createElement("div");el.className="msg "+(role==="user"?"user":"assistant");const label=document.createElement("small");label.textContent=role==="user"?"أنت":"EasyWebTools AI";const body=document.createElement("div");body.textContent=text;el.append(label,body);messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return body}
