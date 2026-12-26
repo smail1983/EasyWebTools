@@ -63,6 +63,7 @@ export default {
     let lastMessage = "Gemini is temporarily busy. Please try again in a moment.";
 
     for (const model of models) {
+      for (const model of models) {
       try {
         const upstream = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -93,17 +94,14 @@ export default {
             ?.map((part) => part.text || "")
             .join("")
             .trim();
-
           if (reply) return Response.json({ reply, model }, { headers });
           lastStatus = 502;
-          lastMessage = "Gemini returned an empty response. Please try again.";
+          lastMessage = "Gemini returned an empty response.";
           continue;
         }
 
         lastStatus = upstream.status;
         lastMessage = data?.error?.message || "Gemini is temporarily unavailable.";
-
-        // Retry on another supported Flash model for temporary overload/rate limits.
         if (![408, 429, 500, 502, 503, 504].includes(upstream.status)) {
           return Response.json({ error: lastMessage }, { status: upstream.status, headers });
         }
@@ -116,8 +114,6 @@ export default {
     return Response.json({
       error: "المساعد مشغول حالياً. حاول مرة أخرى بعد قليل.",
       details: lastMessage
-    }, { status: lastStatus >= 400 && lastStatus <= 599 ? lastStatus : 503, headers }); catch {
-      return Response.json({ error: "Could not reach the Gemini API. Please try again." }, { status: 502, headers });
-    }
+    }, { status: lastStatus, headers });
   }
 };
