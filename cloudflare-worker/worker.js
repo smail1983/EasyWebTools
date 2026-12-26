@@ -63,7 +63,6 @@ export default {
     let lastMessage = "Gemini is temporarily busy. Please try again in a moment.";
 
     for (const model of models) {
-      for (const model of models) {
       try {
         const upstream = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
