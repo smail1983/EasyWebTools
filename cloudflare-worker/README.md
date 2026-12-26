@@ -1,20 +1,27 @@
 # EasyWebTools AI setup
 
-## What is included
-- `ai-chat.html`: responsive Arabic chat interface for the existing EasyWebTools domain.
-- `cloudflare-worker/worker.js`: server-side proxy. The OpenRouter API key stays in a Cloudflare Worker secret and is never exposed to visitors.
+## Required secret
+- Keep `OPENROUTER_API_KEY` only in Cloudflare Worker → Settings → Variables and Secrets → Secret.
+- Never paste the key into GitHub, the website HTML, or a public message.
 
-## Connect the free AI model
-1. Create a free account at Cloudflare and open Workers & Pages.
-2. Create a Worker named, for example, `easywebtools-ai`.
-3. Paste the contents of `cloudflare-worker/worker.js` into the Worker editor and deploy it.
-4. Create an OpenRouter account and generate an API key. The `openrouter/free` router selects from currently available free models. Free model availability and rate limits can change; OpenRouter currently documents a 50-request daily free limit for accounts that have not purchased credits.
-5. In the Worker settings, add a secret named `OPENROUTER_API_KEY` and paste the key value. Never add this key to GitHub or to `ai-chat.html`.
-6. Update the `API_URL` constant in `ai-chat.html` with the deployed Worker URL, ending in `/api/chat`.
-7. Deploy the updated site and test from `https://easywebtools.site/ai-chat.html`.
+## Deploy / update the Worker
+1. Open Cloudflare → Workers & Pages → `easywebtools-ai-api`.
+2. Open the code editor and replace the Worker code with `cloudflare-worker/worker.js` from this branch.
+3. Save and deploy. Keep the existing `OPENROUTER_API_KEY` secret; no second API key is needed.
+4. Test the root URL. It should return JSON with `"status":"ok"`.
+
+## Chat
+The website sends chat requests to `/api/chat`. The free router is `openrouter/free`; free model availability and limits can change.
+
+## Image generation
+- The website sends image requests to `/api/images`.
+- The Worker uses `bytedance-seed/seedream-4.5` through OpenRouter's Images API and requests one 1K square image.
+- Image generation is paid. The website shows a confirmation warning before each image request. The actual charge depends on the model/provider pricing and is returned as `usage.cost` when available.
+- No image is generated until the visitor confirms in the browser.
+- Check the current image model price and your OpenRouter balance before using this feature. OpenRouter documents the endpoint at https://openrouter.ai/docs/guides/overview/multimodal/image-generation and current models at https://openrouter.ai/collections/image-models.
 
 ## Important
-- The chat page is a static GitHub Pages page; it cannot safely hide a provider API key by itself.
-- The AI chat will not answer until the Worker is deployed and the secret is configured.
-- Keep the Worker endpoint restricted to the EasyWebTools origins. Add Cloudflare rate limiting / abuse protection before promoting it publicly.
-- Free model routing can be busy, unavailable, or rate limited. Do not add paid fallback models unless you explicitly want possible charges.
+- Keep the Worker restricted to the EasyWebTools origins.
+- The API key remains server-side in the Worker secret.
+- Add Cloudflare rate limiting / abuse protection before promoting the image feature publicly. A public endpoint can otherwise be abused and consume the account balance.
+- Do not advertise image generation as free.
