@@ -24,7 +24,7 @@ Keep the existing `OPENROUTER_API_KEY` unchanged. Unconfigured image providers r
 
 ## Current image models / endpoints
 - OpenAI: Images API, `gpt-image-2.5-flare`.
-- Gemini: Interactions API, `gemini-3.1-flash-image`.
+- Gemini: GenerateContent API, `gemini-2.5-flash-image`.
 - OpenRouter: Images API, `openai/gpt-image-2.6-flare`.
 
 ## Security notes
