@@ -43,26 +43,20 @@ async function generateImage(provider, prompt, env) {
   }
   if (provider === "gemini") {
     if (!env.GEMINI_API_KEY) throw new Error("محرك Gemini غير مفعّل بعد. أضف GEMINI_API_KEY في Cloudflare Secrets.");
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent", {
       method: "POST",
       headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gemini-3.1-flash-image",
-        input: [{ type: "text", text: prompt }]
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ["IMAGE"] }
       })
     });
     const data = await upstreamJson(response);
-    for (const step of (data.steps || [])) {
-      for (const part of (step.content || [])) {
-        if (part.type === "image" && part.data) {
-          return { image: part.data, mimeType: part.mime_type || "image/png", provider: "Gemini" };
-        }
-      }
-    }
-    if (data.output_image?.data) {
-      return { image: data.output_image.data, mimeType: data.output_image.mime_type || "image/png", provider: "Gemini" };
-    }
-    throw new Error("لم يرجع Gemini صورة. جرّب وصفاً آخر.");
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const imagePart = parts.find(part => part.inlineData?.data || part.inline_data?.data);
+    const image = imagePart?.inlineData?.data || imagePart?.inline_data?.data;
+    if (!image) throw new Error("لم يرجع Gemini صورة. تحقق من صلاحية المفتاح أو جرّب وصفاً آخر.");
+    return { image, mimeType: imagePart.inlineData?.mimeType || imagePart.inline_data?.mime_type || "image/png", provider: "Gemini" };
   }
   if (provider === "openrouter") {
     if (!env.OPENROUTER_API_KEY) throw new Error("محرك OpenRouter غير مفعّل بعد. أضف OPENROUTER_API_KEY في Cloudflare Secrets.");
