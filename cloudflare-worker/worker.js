@@ -1,6 +1,5 @@
-// EasyWebTools AI - secure OpenRouter chat proxy
-// Cloudflare Worker secret required: OPENROUTER_API_KEY
-// Keep provider keys out of website HTML and browser JavaScript.
+// EasyWebTools AI - secure chat and opt-in image generation proxy
+// Secrets: OPENROUTER_API_KEY (chat + OpenRouter images), OPENAI_API_KEY, GEMINI_API_KEY.
 const ALLOWED_ORIGINS = new Set([
   "https://easywebtools.site",
   "https://www.easywebtools.site"
@@ -21,6 +20,76 @@ function cors(origin) {
     "Vary": "Origin"
   };
 }
+async function upstreamJson(response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data?.error?.message || data?.error || data?.message;
+    throw new Error(typeof message === "string" ? message : `تعذر إكمال الطلب (HTTP ${response.status}).`);
+  }
+  return data;
+}
+async function generateImage(provider, prompt, env) {
+  if (provider === "openai") {
+    if (!env.OPENAI_API_KEY) throw new Error("محرك OpenAI غير مفعّل بعد. أضف OPENAI_API_KEY في Cloudflare Secrets.");
+    const response = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-image-2.5-flare", prompt, size: "1024x1024", quality: "medium", n: 1 })
+    });
+    const data = await upstreamJson(response);
+    const image = data?.data?.[0]?.b64_json;
+    if (!image) throw new Error("لم يرجع OpenAI بيانات الصورة.");
+    return { image, mimeType: "image/png", provider: "OpenAI" };
+  }
+  if (provider === "gemini") {
+    if (!env.GEMINI_API_KEY) throw new Error("محرك Gemini غير مفعّل بعد. أضف GEMINI_API_KEY في Cloudflare Secrets.");
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gemini-3.1-flash-image",
+        input: [{ type: "text", text: prompt }]
+      })
+    });
+    const data = await upstreamJson(response);
+    for (const step of (data.steps || [])) {
+      for (const part of (step.content || [])) {
+        if (part.type === "image" && part.data) {
+          return { image: part.data, mimeType: part.mime_type || "image/png", provider: "Gemini" };
+        }
+      }
+    }
+    if (data.output_image?.data) {
+      return { image: data.output_image.data, mimeType: data.output_image.mime_type || "image/png", provider: "Gemini" };
+    }
+    throw new Error("لم يرجع Gemini صورة. جرّب وصفاً آخر.");
+  }
+  if (provider === "openrouter") {
+    if (!env.OPENROUTER_API_KEY) throw new Error("محرك OpenRouter غير مفعّل بعد. أضف OPENROUTER_API_KEY في Cloudflare Secrets.");
+    const response = await fetch("https://openrouter.ai/api/v1/images", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://easywebtools.site/",
+        "X-Title": "EasyWebTools AI"
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-image-2.6-flare",
+        prompt,
+        response_format: "b64_json"
+      })
+    });
+    const data = await upstreamJson(response);
+    const image = data?.data?.[0]?.b64_json;
+    if (image) return { image, mimeType: data.data[0].media_type || "image/png", provider: "OpenRouter" };
+    const imageUrl = data?.data?.[0]?.url;
+    if (imageUrl) return { image: imageUrl, mimeType: data.data[0].media_type || "image/png", provider: "OpenRouter" };
+    throw new Error("لم يرجع OpenRouter صورة.");
+  }
+  throw new Error("محرك الصور المختار غير معروف.");
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -30,16 +99,35 @@ export default {
 
     const url = new URL(request.url);
     if (url.pathname === "/" && request.method === "GET") {
-      return json({ status: "ok", service: "EasyWebTools AI", provider: "OpenRouter", chat: true }, 200, headers);
+      return json({
+        status: "ok",
+        service: "EasyWebTools AI",
+        provider: "OpenRouter",
+        chat: true,
+        imageGeneration: true,
+        imageProviders: ["openai", "gemini", "openrouter"]
+      }, 200, headers);
     }
-    if (url.pathname !== "/api/chat") return json({ error: "Not found" }, 404, headers);
+    if (!["/api/chat", "/api/image"].includes(url.pathname)) return json({ error: "Not found" }, 404, headers);
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, headers);
-    if (!env.OPENROUTER_API_KEY) return json({ error: "مفتاح OpenRouter غير مضاف في Cloudflare Secrets." }, 503, headers);
 
     let body;
     try { body = await request.json(); }
     catch { return json({ error: "Invalid JSON request" }, 400, headers); }
 
+    if (url.pathname === "/api/image") {
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      const provider = body.provider;
+      if (!prompt || prompt.length > 3000) return json({ error: "اكتب وصفاً للصورة لا يتجاوز 3000 حرف." }, 400, headers);
+      try {
+        const result = await generateImage(provider, prompt, env);
+        return json(result, 200, headers);
+      } catch (error) {
+        return json({ error: error.message || "تعذر توليد الصورة." }, 502, headers);
+      }
+    }
+
+    if (!env.OPENROUTER_API_KEY) return json({ error: "مفتاح OpenRouter غير مضاف في Cloudflare Secrets." }, 503, headers);
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
       return json({ error: "يجب أن تحتوي المحادثة على رسالة واحدة إلى 12 رسالة." }, 400, headers);
     }
