@@ -96,8 +96,9 @@ export default {
       return json({
         status: "ok",
         service: "EasyWebTools AI",
-        provider: "OpenRouter",
+        provider: "Gemini",
         chat: true,
+        fallbackProvider: "OpenAI",
         imageGeneration: true,
         imageProviders: ["openai", "gemini", "openrouter"]
       }, 200, headers);
