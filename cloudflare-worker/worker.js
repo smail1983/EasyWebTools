@@ -173,23 +173,29 @@ export default {
 
     if (env.OPENAI_API_KEY) {
       try {
-        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        const response = await fetch("https://api.openai.com/v1/responses", {
           method: "POST",
           headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: "gpt-6-luna",
-            messages: [
-              { role: "system", content: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain." },
-              ...messages
-            ],
-            max_completion_tokens: 900
+            instructions: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain.",
+            input: messages.map(item => ({ role: item.role, content: item.content })),
+            max_output_tokens: 900
           })
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data?.error?.message || `OpenAI HTTP ${response.status}`);
-        const reply = data?.choices?.[0]?.message?.content;
-        if (typeof reply !== "string" || !reply.trim()) throw new Error("GPT لم يُرجع إجابة نصية.");
-        return json({ reply: reply.trim(), provider: "OpenAI", model: data.model || "gpt-6-luna" }, 200, headers);
+        if (!response.ok) {
+          const detail = data?.error?.message || data?.message || `HTTP ${response.status}`;
+          throw new Error(String(detail));
+        }
+        const reply = (data?.output || [])
+          .filter(item => item.type === "message")
+          .flatMap(item => item.content || [])
+          .filter(part => part.type === "output_text" && typeof part.text === "string")
+          .map(part => part.text)
+          .join("\\n").trim() || (typeof data.output_text === "string" ? data.output_text.trim() : "");
+        if (!reply) throw new Error("OpenAI لم يُرجع نصاً. تحقق من رصيد API وصلاحية النموذج.");
+        return json({ reply, provider: "OpenAI", model: data.model || "gpt-6-luna" }, 200, headers);
       } catch (error) {
         failures.push("GPT: " + (error.message || "تعذر الاتصال"));
       }
