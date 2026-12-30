@@ -96,6 +96,7 @@ export default {
       return json({
         status: "ok",
         service: "EasyWebTools AI",
+        version: "chat-gemini-gpt-2026-12-30-v2",
         provider: "Gemini",
         chat: true,
         fallbackProvider: "OpenAI",
