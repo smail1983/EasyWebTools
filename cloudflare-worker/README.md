@@ -24,7 +24,10 @@ Keep all configured secrets server-side. Text chat tries Gemini first and automa
 
 ## Current chat and image models / endpoints
 - Chat primary: Gemini `gemini-3.8-flash` via Gemini API.
-- Chat fallback: OpenAI `gpt-6-luna` via Chat Completions API.
+- Chat fallback: OpenAI `gpt-6-luna` via Responses API.
+- Both chat providers request up to 2,200 output tokens. The Worker applies a 120-second upstream timeout and returns finish/truncation metadata; the page displays an “أكمل” action when the provider reports a token limit.
+- Failed requests show a clear error and an “إعادة المحاولة” button. API keys stay in Cloudflare Worker Secrets, never in browser code.
+- Responses are currently buffered (not streamed) so the Worker can fall back between providers and return consistent completion metadata.
 
 ## Current image models / endpoints
 - OpenAI: Images API, `gpt-image-2.5-flare`.
