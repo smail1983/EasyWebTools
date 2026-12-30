@@ -41,6 +41,7 @@ footer{text-align:center;color:#74829a;padding:20px;font-size:12px}
 <footer>© 2026 EasyWebTools · AI Assistant</footer>
 <script>
 const API_URL = "https://easywebtools-ai-api.smail1smail123smail.workers.dev/api/chat";
+const API_IMAGE_URL = API_URL.replace(/\/api\/chat$/, "/api/image");
 const form=document.getElementById("chatForm"),input=document.getElementById("prompt"),messages=document.getElementById("messages"),send=document.getElementById("send"),typing=document.getElementById("typing"),welcome=document.getElementById("welcome"),suggestions=document.getElementById("suggestions"),setup=document.getElementById("setup"),imageToggle=document.getElementById("imageToggle"),imageProvider=document.getElementById("imageProvider"),imageHint=document.getElementById("imageHint");
 let imageMode=false;
 imageToggle.addEventListener("click",()=>{imageMode=!imageMode;imageToggle.setAttribute("aria-pressed",String(imageMode));imageToggle.textContent=imageMode?"🎨 وضع توليد الصور مفعّل":"🎨 طلب توليد صورة";imageProvider.hidden=!imageMode;imageHint.textContent=imageMode?"سيتم توليد صورة واحدة حسب طلبك. قد تُحتسب رسوم من مزود الخدمة.":"التوليد لا يبدأ إلا عند تفعيل هذا الزر وإرسال طلب صورة.";});
@@ -92,7 +93,7 @@ form.addEventListener("submit",async e=>{
   if(imageMode){
     addMessage("user",text);send.disabled=true;typing.style.display="block";
     try{
-      const response=await fetch(API_URL.replace(/\\/api\\/chat$/,"/api/image"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:text,provider:imageProvider.value})});
+      const response=await fetch(API_IMAGE_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:text,provider:imageProvider.value})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.error||"تعذر توليد الصورة.");
       addImageMessage(data.image,data.mimeType,data.provider||imageProvider.value);
