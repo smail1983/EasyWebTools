@@ -19,6 +19,7 @@ a{color:inherit;text-decoration:none}.top{height:68px;border-bottom:1px solid #f
 .suggestions{display:flex;gap:9px;flex-wrap:wrap;padding:0 18px 15px}.suggestions button{background:#17243a;border:1px solid #2c3e5d;color:#cbd8ef;border-radius:99px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.suggestions button:hover{border-color:var(--accent)}
 .composer{border-top:1px solid var(--line);padding:14px;background:#111a2e}.image-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:0 4px 10px}.image-toggle,.image-provider{border:1px solid #405477;background:#17243a;color:#dce7ff;border-radius:10px;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer}.image-toggle[aria-pressed="true"]{background:#354b78;border-color:#9aafff}.image-provider{max-width:100%;outline:none}.image-hint{color:#93a2bc;font-size:11px}.generated-image{display:block;width:100%;max-width:640px;height:auto;border-radius:12px;margin-top:8px;border:1px solid #ffffff20}.inputrow{display:flex;align-items:flex-end;gap:10px;background:#0b1324;border:1px solid #30415f;border-radius:17px;padding:9px}.inputrow:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #7c9cff20}textarea{flex:1;resize:none;min-height:44px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);font:inherit;padding:10px;line-height:1.6}textarea::placeholder{color:#7f8da6}.send{border:0;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;width:45px;height:45px;font-size:20px;cursor:pointer}.send:disabled{opacity:.45;cursor:not-allowed}.hint{display:flex;justify-content:space-between;gap:10px;color:#8391aa;font-size:11px;padding:9px 4px 0}.clear{background:none;border:0;color:#aab8d0;cursor:pointer;font:inherit;font-size:12px}
 .note{color:#8492aa;font-size:12px;line-height:1.8;text-align:center;margin:16px auto;max-width:700px}.setup{display:none;margin:14px 0 0;border:1px solid #755c2a;background:#352b16;color:#f4dfad;border-radius:12px;padding:12px;font-size:13px;line-height:1.8}
+.msg-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.action-btn{border:1px solid #526da8;background:#24375b;color:#edf3ff;border-radius:10px;padding:8px 12px;font:inherit;font-size:12px;cursor:pointer}.action-btn:disabled{opacity:.5;cursor:wait}.error-msg{border-color:#80504f;background:#2c202b}
 footer{text-align:center;color:#74829a;padding:20px;font-size:12px}
 @media(max-width:600px){.top{height:58px}.wrap{padding:22px 10px}.messages{height:53vh;padding:15px;min-height:290px}.msg{max-width:94%}.chat{border-radius:17px}.intro p{font-size:13px}.hint{font-size:10px}}
 </style>
@@ -51,10 +52,61 @@ input.addEventListener("input",resize);
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
 suggestions.addEventListener("click",e=>{const b=e.target.closest("button[data-prompt]");if(b){input.value=b.dataset.prompt;resize();input.focus()}});
 document.getElementById("clear").addEventListener("click",()=>{history=[];imageMode=false;imageToggle.setAttribute("aria-pressed","false");imageToggle.textContent="🎨 طلب توليد صورة";imageProvider.hidden=true;imageHint.textContent="التوليد لا يبدأ إلا عند تفعيل هذا الزر وإرسال طلب صورة.";messages.innerHTML='<div class="welcome" id="welcome"><div class="spark">✧</div><h2>محادثة جديدة</h2><p>ما الذي تريد أن نتحدث عنه؟</p></div>';suggestions.style.display="flex";});
-form.addEventListener("submit",async e=>{e.preventDefault();const text=input.value.trim();if(!text||send.disabled)return;addMessage("user",text);history.push({role:"user",content:text});input.value="";resize();send.disabled=true;typing.style.display="block";
-try{if(API_URL.includes("YOUR-WORKER-NAME"))throw new Error("لم يتم إعداد خادم الذكاء الاصطناعي بعد.");if(imageMode){const response=await fetch(API_URL.replace(/\/api\/chat$/,"/api/image"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:text,provider:imageProvider.value})});const data=await response.json();if(!response.ok)throw new Error(data.error||"تعذر توليد الصورة.");addImageMessage(data.image,data.mimeType,data.provider||imageProvider.value);imageMode=false;imageToggle.setAttribute("aria-pressed","false");imageToggle.textContent="🎨 طلب توليد صورة";imageProvider.hidden=true;imageHint.textContent="تم التوليد. لتوليد صورة أخرى فعّل الزر من جديد.";history.push({role:"user",content:"طلبت توليد صورة: "+text},{role:"assistant",content:"تم توليد صورة باستخدام "+(data.provider||imageProvider.value)+"."});}else{const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-12)})});const data=await response.json();if(!response.ok)throw new Error(data.error||"تعذر الاتصال بالخدمة.");const answer=data.reply||"لم يصل رد من النموذج.";history.push({role:"assistant",content:answer});addMessage("assistant",answer)}}
-catch(err){const notice="تنبيه: "+err.message;history.push({role:"assistant",content:notice});addMessage("assistant",notice);if(API_URL.includes("YOUR-WORKER-NAME"))setup.style.display="block"}
-finally{typing.style.display="none";send.disabled=false;input.focus()}
+async function sendChat(text,{displayUser=true,kind="normal"}={}) {
+  if(send.disabled||!text.trim()) return;
+  if(displayUser) addMessage("user",text);
+  send.disabled=true;typing.style.display="block";setup.style.display="none";
+  let errorCard=null;
+  try {
+    const candidate=[...history,{role:"user",content:text}];
+    const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:candidate.slice(-12)})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error||`تعذر الاتصال بالخدمة (HTTP ${response.status}).`);
+    const answer=typeof data.reply==="string"?data.reply.trim():"";
+    if(!answer) throw new Error("لم يصل رد نصي من النموذج. حاول مرة أخرى.");
+    history=[...candidate,{role:"assistant",content:answer}];
+    const body=addMessage("assistant",answer);
+    if(data.truncated) {
+      const actions=document.createElement("div");actions.className="msg-actions";
+      const more=document.createElement("button");more.type="button";more.className="action-btn";more.textContent="أكمل";
+      more.addEventListener("click",()=>sendChat("أكمل من حيث توقفت، دون إعادة ما سبق.",{kind:"continue"}));
+      actions.appendChild(more);body.parentElement.appendChild(actions);
+    }
+    const meta=document.createElement("small");meta.textContent=(data.provider||"AI")+(data.finishReason?" · "+data.finishReason:"");body.parentElement.appendChild(meta);
+  } catch(err) {
+    const card=addMessage("assistant","تعذر إكمال الطلب: "+(err.message||"خطأ غير معروف."));
+    card.parentElement.classList.add("error-msg");
+    const actions=document.createElement("div");actions.className="msg-actions";
+    const retry=document.createElement("button");retry.type="button";retry.className="action-btn";retry.textContent="إعادة المحاولة";
+    retry.addEventListener("click",()=>{card.parentElement.remove();sendChat(text,{displayUser:false,kind:"retry"});});
+    actions.appendChild(retry);card.parentElement.appendChild(actions);
+  } finally {
+    typing.style.display="none";send.disabled=false;input.focus();
+  }
+}
+form.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const text=input.value.trim();
+  if(!text||send.disabled)return;
+  input.value="";resize();
+  if(imageMode){
+    addMessage("user",text);send.disabled=true;typing.style.display="block";
+    try{
+      const response=await fetch(API_URL.replace(/\\/api\\/chat$/,"/api/image"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:text,provider:imageProvider.value})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"تعذر توليد الصورة.");
+      addImageMessage(data.image,data.mimeType,data.provider||imageProvider.value);
+      imageMode=false;imageToggle.setAttribute("aria-pressed","false");imageToggle.textContent="🎨 طلب توليد صورة";imageProvider.hidden=true;imageHint.textContent="تم التوليد. لتوليد صورة أخرى فعّل الزر من جديد.";
+    }catch(err){
+      const card=addMessage("assistant","تعذر توليد الصورة: "+(err.message||"خطأ غير معروف."));
+      card.parentElement.classList.add("error-msg");
+      const retry=document.createElement("button");retry.type="button";retry.className="action-btn";retry.textContent="إعادة المحاولة";
+      retry.addEventListener("click",()=>{card.parentElement.remove();input.value=text;resize();imageMode=true;imageToggle.setAttribute("aria-pressed","true");imageProvider.hidden=false;form.requestSubmit();});
+      const actions=document.createElement("div");actions.className="msg-actions";actions.appendChild(retry);card.parentElement.appendChild(actions);
+    }finally{typing.style.display="none";send.disabled=false;input.focus();}
+    return;
+  }
+  await sendChat(text);
 });
 </script>
 </body></html>
