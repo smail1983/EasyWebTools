@@ -145,7 +145,8 @@ export default {
     }
 
     const failures = [];
-    // Primary provider: Gemini. If unavailable, automatically try OpenAI GPT.
+    const REQUEST_TIMEOUT_MS = 120000;
+    // Gemini is primary; OpenAI is the fallback. Keys remain server-side.
     if (env.GEMINI_API_KEY) {
       try {
         const contents = messages.map(item => ({
@@ -155,19 +156,24 @@ export default {
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
           method: "POST",
           headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain." }] },
             contents,
-            generationConfig: { maxOutputTokens: 900, temperature: 0.7 }
+            generationConfig: { maxOutputTokens: 2200, temperature: 0.7 }
           })
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data?.error?.message || `Gemini HTTP ${response.status}`);
-        const reply = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("").trim();
+        const candidate = data?.candidates?.[0];
+        const finishReason = candidate?.finishReason || candidate?.finish_reason || "UNKNOWN";
+        const reply = (candidate?.content?.parts || []).map(part => part.text || "").join("").trim();
+        console.log("Gemini finishReason:", finishReason);
         if (!reply) throw new Error("Gemini لم يُرجع إجابة نصية.");
-        return json({ reply, provider: "Gemini", model: "gemini-3.8-flash" }, 200, headers);
+        const truncated = ["MAX_TOKENS", "LENGTH"].includes(String(finishReason).toUpperCase());
+        return json({ reply, provider: "Gemini", model: "gemini-3.8-flash", finishReason, truncated }, 200, headers);
       } catch (error) {
-        failures.push("Gemini: " + (error.message || "تعذر الاتصال"));
+        failures.push("Gemini: " + (error.name === "TimeoutError" ? "انتهت مهلة الاتصال بعد 120 ثانية" : (error.message || "تعذر الاتصال")));
       }
     }
 
@@ -176,11 +182,12 @@ export default {
         const response = await fetch("https://api.openai.com/v1/responses", {
           method: "POST",
           headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           body: JSON.stringify({
             model: "gpt-6-luna",
             instructions: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain.",
             input: messages.map(item => ({ role: item.role, content: item.content })),
-            max_output_tokens: 900
+            max_output_tokens: 2200
           })
         });
         const data = await response.json().catch(() => ({}));
@@ -193,16 +200,21 @@ export default {
           .flatMap(item => item.content || [])
           .filter(part => part.type === "output_text" && typeof part.text === "string")
           .map(part => part.text)
-          .join("\\n").trim() || (typeof data.output_text === "string" ? data.output_text.trim() : "");
+          .join("\n").trim() || (typeof data.output_text === "string" ? data.output_text.trim() : "");
+        const finishReason = data?.incomplete_details?.reason || data?.status || "completed";
+        console.log("OpenAI finishReason:", finishReason);
         if (!reply) throw new Error("OpenAI لم يُرجع نصاً. تحقق من رصيد API وصلاحية النموذج.");
-        return json({ reply, provider: "OpenAI", model: data.model || "gpt-6-luna" }, 200, headers);
+        const truncated = data?.status === "incomplete" &&
+          ["max_output_tokens", "max_tokens"].includes(String(data?.incomplete_details?.reason || "").toLowerCase());
+        return json({ reply, provider: "OpenAI", model: data.model || "gpt-6-luna", finishReason, truncated }, 200, headers);
       } catch (error) {
-        failures.push("GPT: " + (error.message || "تعذر الاتصال"));
+        failures.push("GPT: " + (error.name === "TimeoutError" ? "انتهت مهلة الاتصال بعد 120 ثانية" : (error.message || "تعذر الاتصال")));
       }
     }
 
     return json({
-      error: "تعذر الحصول على إجابة من Gemini وGPT. " + failures.join(" | ")
+      error: "تعذر الحصول على إجابة. " + failures.join(" | "),
+      retryable: true
     }, 502, headers);
   }
 };
