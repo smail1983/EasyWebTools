@@ -121,7 +121,9 @@ export default {
       }
     }
 
-    if (!env.OPENROUTER_API_KEY) return json({ error: "مفتاح OpenRouter غير مضاف في Cloudflare Secrets." }, 503, headers);
+    if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
+      return json({ error: "لم يتم إعداد مفاتيح Gemini أو OpenAI في Cloudflare Secrets." }, 503, headers);
+    }
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
       return json({ error: "يجب أن تحتوي المحادثة على رسالة واحدة إلى 12 رسالة." }, 400, headers);
     }
@@ -141,32 +143,60 @@ export default {
         return json({ error: "ترتيب الرسائل غير صحيح. ابدأ محادثة جديدة." }, 400, headers);
       }
     }
-    try {
-      const upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + env.OPENROUTER_API_KEY,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://easywebtools.site/",
-          "X-Title": "EasyWebTools AI"
-        },
-        body: JSON.stringify({
-          model: "openrouter/free",
-          messages: [{
-            role: "system",
-            content: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain."
-          }, ...messages],
-          max_tokens: 900,
-          temperature: 0.7
-        })
-      });
-      const data = await upstream.json().catch(() => ({}));
-      if (!upstream.ok) return json({ error: data?.error?.message || "OpenRouter is temporarily unavailable." }, upstream.status, headers);
-      const reply = data?.choices?.[0]?.message?.content;
-      if (typeof reply !== "string" || !reply.trim()) return json({ error: "لم يرجع النموذج إجابة." }, 502, headers);
-      return json({ reply: reply.trim(), model: data.model || "openrouter/free" }, 200, headers);
-    } catch {
-      return json({ error: "تعذر الاتصال بخدمة الذكاء الاصطناعي." }, 502, headers);
+
+    const failures = [];
+    // Primary provider: Gemini. If unavailable, automatically try OpenAI GPT.
+    if (env.GEMINI_API_KEY) {
+      try {
+        const contents = messages.map(item => ({
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: item.content }]
+        }));
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain." }] },
+            contents,
+            generationConfig: { maxOutputTokens: 900, temperature: 0.7 }
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.error?.message || `Gemini HTTP ${response.status}`);
+        const reply = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("").trim();
+        if (!reply) throw new Error("Gemini لم يُرجع إجابة نصية.");
+        return json({ reply, provider: "Gemini", model: "gemini-3.8-flash" }, 200, headers);
+      } catch (error) {
+        failures.push("Gemini: " + (error.message || "تعذر الاتصال"));
+      }
     }
+
+    if (env.OPENAI_API_KEY) {
+      try {
+        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "gpt-6-luna",
+            messages: [
+              { role: "system", content: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain." },
+              ...messages
+            ],
+            max_completion_tokens: 900
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.error?.message || `OpenAI HTTP ${response.status}`);
+        const reply = data?.choices?.[0]?.message?.content;
+        if (typeof reply !== "string" || !reply.trim()) throw new Error("GPT لم يُرجع إجابة نصية.");
+        return json({ reply: reply.trim(), provider: "OpenAI", model: data.model || "gpt-6-luna" }, 200, headers);
+      } catch (error) {
+        failures.push("GPT: " + (error.message || "تعذر الاتصال"));
+      }
+    }
+
+    return json({
+      error: "تعذر الحصول على إجابة من Gemini وGPT. " + failures.join(" | ")
+    }, 502, headers);
   }
 };
