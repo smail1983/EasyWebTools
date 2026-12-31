@@ -148,71 +148,118 @@ export default {
 
     const failures = [];
     const REQUEST_TIMEOUT_MS = 120000;
-    // Gemini is primary; OpenAI is the fallback. Keys remain server-side.
-    if (env.GEMINI_API_KEY) {
-      try {
-        const contents = messages.map(item => ({
-          role: item.role === "assistant" ? "model" : "user",
-          parts: [{ text: item.content }]
-        }));
-        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
-          method: "POST",
-          headers: { "x-goog-api-key": env.GEMINI_API_KEY, "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain." }] },
-            contents,
-            generationConfig: { maxOutputTokens: 2200, temperature: 0.7 }
-          })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data?.error?.message || `Gemini HTTP ${response.status}`);
-        const candidate = data?.candidates?.[0];
-        const finishReason = candidate?.finishReason || candidate?.finish_reason || "UNKNOWN";
-        const reply = (candidate?.content?.parts || []).map(part => part.text || "").join("").trim();
-        console.log("Gemini finishReason:", finishReason);
-        if (!reply) throw new Error("Gemini لم يُرجع إجابة نصية.");
-        const truncated = ["MAX_TOKENS", "LENGTH"].includes(String(finishReason).toUpperCase());
-        return json({ reply, provider: "Gemini", model: "gemini-3.8-flash", finishReason, truncated }, 200, headers);
-      } catch (error) {
-        failures.push("Gemini: " + (error.name === "TimeoutError" ? "انتهت مهلة الاتصال بعد 120 ثانية" : (error.message || "تعذر الاتصال")));
+    const providers = [];
+    if (env.GEMINI_API_KEY) providers.push("Gemini");
+    if (env.OPENAI_API_KEY) providers.push("OpenAI");
+
+    async function* providerDeltas(provider, signal) {
+      let url, payload, requestHeaders = { "Content-Type": "application/json" };
+      if (provider === "Gemini") {
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse";
+        requestHeaders["x-goog-api-key"] = env.GEMINI_API_KEY;
+        payload = {
+          systemInstruction: { parts: [{ text: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain." }] },
+          contents: messages.map(item => ({ role: item.role === "assistant" ? "model" : "user", parts: [{ text: item.content }] })),
+          generationConfig: { maxOutputTokens: 2200, temperature: 0.7 }
+        };
+      } else {
+        url = "https://api.openai.com/v1/responses";
+        requestHeaders.Authorization = "Bearer " + env.OPENAI_API_KEY;
+        payload = {
+          model: "gpt-6-luna",
+          instructions: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain.",
+          input: messages.map(item => ({ role: item.role, content: item.content })),
+          max_output_tokens: 2200,
+          stream: true
+        };
       }
+      const response = await fetch(url, { method: "POST", headers: requestHeaders, signal, body: JSON.stringify(payload) });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err?.error?.message || provider + " HTTP " + response.status);
+      }
+      if (!response.body) throw new Error(provider + " streaming body unavailable");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n"); buffer = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const raw = line.slice(5).trim();
+            if (!raw || raw === "[DONE]") continue;
+            let event; try { event = JSON.parse(raw); } catch { continue; }
+            if (provider === "Gemini") {
+              const parts = event?.candidates?.[0]?.content?.parts || [];
+              for (const part of parts) if (typeof part.text === "string" && part.text) yield { delta: part.text };
+              const reason = event?.candidates?.[0]?.finishReason;
+              if (reason) yield { meta: { finishReason: reason, truncated: ["MAX_TOKENS", "LENGTH"].includes(String(reason).toUpperCase()) } };
+            } else if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+              yield { delta: event.delta };
+            } else if (event.type === "response.completed") {
+              const reason = event.response?.incomplete_details?.reason || event.response?.status || "completed";
+              yield { meta: { finishReason: reason, truncated: event.response?.status === "incomplete" } };
+            } else if (event.type === "error" || event.type === "response.failed") {
+              throw new Error(event.message || event.error?.message || provider + " stream failed");
+            }
+          }
+        }
+      } finally { reader.releaseLock(); }
     }
 
-    if (env.OPENAI_API_KEY) {
-      try {
-        const response = await fetch("https://api.openai.com/v1/responses", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-          body: JSON.stringify({
-            model: "gpt-6-luna",
-            instructions: "You are EasyWebTools AI, a helpful assistant. Reply in the language used by the user, especially Arabic when they write Arabic. Be accurate, concise, safe, and transparent when uncertain.",
-            input: messages.map(item => ({ role: item.role, content: item.content })),
-            max_output_tokens: 2200
-          })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const detail = data?.error?.message || data?.message || `HTTP ${response.status}`;
-          throw new Error(String(detail));
-        }
-        const reply = (data?.output || [])
-          .filter(item => item.type === "message")
-          .flatMap(item => item.content || [])
-          .filter(part => part.type === "output_text" && typeof part.text === "string")
-          .map(part => part.text)
-          .join("\n").trim() || (typeof data.output_text === "string" ? data.output_text.trim() : "");
-        const finishReason = data?.incomplete_details?.reason || data?.status || "completed";
-        console.log("OpenAI finishReason:", finishReason);
-        if (!reply) throw new Error("OpenAI لم يُرجع نصاً. تحقق من رصيد API وصلاحية النموذج.");
-        const truncated = data?.status === "incomplete" &&
-          ["max_output_tokens", "max_tokens"].includes(String(data?.incomplete_details?.reason || "").toLowerCase());
-        return json({ reply, provider: "OpenAI", model: data.model || "gpt-6-luna", finishReason, truncated }, 200, headers);
-      } catch (error) {
-        failures.push("GPT: " + (error.name === "TimeoutError" ? "انتهت مهلة الاتصال بعد 120 ثانية" : (error.message || "تعذر الاتصال")));
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = obj => controller.enqueue(encoder.encode("data: " + JSON.stringify(obj) + "\n\n"));
+        let selected = null, meta = {}, totalText = "";
+        try {
+          for (const provider of providers) {
+            const aborter = new AbortController();
+            const iterator = providerDeltas(provider, aborter.signal)[Symbol.asyncIterator]();
+            let first;
+            try {
+              first = await Promise.race([
+                iterator.next(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("لم يبدأ النموذج الرد خلال 15 ثانية.")), 15000))
+              ]);
+            } catch (error) {
+              aborter.abort();
+              failures.push(provider + ": " + (error.message || "لم يبدأ الرد"));
+              try { await iterator.return(); } catch {}
+              continue;
+            }
+            if (first.done || !first.value?.delta) {
+              aborter.abort();
+              failures.push(provider + ": لم يصل أول نص خلال 15 ثانية.");
+              try { await iterator.return(); } catch {}
+              continue;
+            }
+            selected = provider;
+            totalText += first.value.delta; send({ delta: first.value.delta, provider });
+            try {
+              let item = await iterator.next();
+              while (!item.done) {
+                if (item.value.delta) { totalText += item.value.delta; send({ delta: item.value.delta, provider }); }
+                if (item.value.meta) meta = item.value.meta;
+                item = await iterator.next();
+              }
+            } catch (error) {
+              failures.push(provider + ": " + (error.message || "stream interrupted"));
+              if (!totalText) continue;
+            }
+            break;
+          }
+          if (!selected || !totalText) send({ error: "تعذر الحصول على إجابة. " + failures.join(" | ") });
+          else send({ done: true, provider: selected, finishReason: meta.finishReason || "streamed", truncated: !!meta.truncated });
+        } catch (error) { send({ error: error.message || "Streaming failed" }); }
+        finally { controller.close(); }
       }
-    }
+    });
+    return new Response(stream, { status: 200, headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "Connection": "keep-alive" } });
 
     return json({
       error: "تعذر الحصول على إجابة. " + failures.join(" | "),
