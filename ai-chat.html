@@ -80,7 +80,8 @@ async function sendChat(text,{displayUser=true,kind="normal"}={}) {
   send.disabled=true;typing.style.display="block";setup.style.display="none";
   let errorCard=null;
   try {
-    const candidate=[...history,{role:"user",content:text}].slice(-6);\n    while(candidate.length && candidate[0].role!=="user") candidate.shift();
+    const candidate=[...history,{role:"user",content:text}].slice(-6);
+    while(candidate.length && candidate[0].role!=="user") candidate.shift();
     const startedAt=performance.now();
     let firstTokenAt=null, answer="", data={};
     const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({messages:candidate})});
@@ -94,7 +95,7 @@ async function sendChat(text,{displayUser=true,kind="normal"}={}) {
       const {value,done}=await reader.read();
       if(done) break;
       buffer+=decoder.decode(value,{stream:true});
-      const lines=buffer.split("\\n"); buffer=lines.pop()||"";
+      const lines=buffer.split("\n"); buffer=lines.pop()||"";
       for(const line of lines){
         if(!line.startsWith("data:")) continue;
         const raw=line.slice(5).trim(); if(!raw) continue;
