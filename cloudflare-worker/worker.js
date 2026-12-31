@@ -173,10 +173,14 @@ export default {
           stream: true
         };
       }
+      console.log("[AI diagnostic] provider request started:", provider);
       const response = await fetch(url, { method: "POST", headers: requestHeaders, signal, body: JSON.stringify(payload) });
+      console.log("[AI diagnostic] provider HTTP status:", provider, response.status);
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err?.error?.message || provider + " HTTP " + response.status);
+        const upstreamMessage = err?.error?.message || err?.message || "upstream request failed";
+        console.error("[AI diagnostic] provider rejected request:", provider, "HTTP", response.status, String(upstreamMessage).slice(0, 300));
+        throw new Error(provider + " HTTP " + response.status);
       }
       if (!response.body) throw new Error(provider + " streaming body unavailable");
       const reader = response.body.getReader();
@@ -229,6 +233,7 @@ export default {
             } catch (error) {
               aborter.abort();
               failures.push(provider + ": " + (error.message || "لم يبدأ الرد"));
+              console.error("[AI diagnostic] provider failed before first text:", provider, String(error?.message || error).slice(0, 300));
               try { await iterator.return(); } catch {}
               continue;
             }
@@ -239,6 +244,7 @@ export default {
               continue;
             }
             selected = provider;
+            console.log("[AI diagnostic] first text delta received:", provider);
             totalText += first.value.delta; send({ delta: first.value.delta, provider });
             try {
               let item = await iterator.next();
@@ -249,6 +255,7 @@ export default {
               }
             } catch (error) {
               failures.push(provider + ": " + (error.message || "stream interrupted"));
+              console.error("[AI diagnostic] provider stream interrupted:", provider, String(error?.message || error).slice(0, 300));
               if (!totalText) continue;
             }
             break;
