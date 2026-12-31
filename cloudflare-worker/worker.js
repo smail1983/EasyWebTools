@@ -126,8 +126,8 @@ export default {
     if (!env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
       return json({ error: "لم يتم إعداد مفاتيح Gemini أو OpenAI في Cloudflare Secrets." }, 503, headers);
     }
-    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 12) {
-      return json({ error: "يجب أن تحتوي المحادثة على رسالة واحدة إلى 12 رسالة." }, 400, headers);
+    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 6) {
+      return json({ error: "يجب أن تحتوي المحادثة على رسالة واحدة إلى 6 رسائل." }, 400, headers);
     }
     const messages = [];
     for (const item of body.messages) {
