@@ -80,7 +80,7 @@ async function sendChat(text,{displayUser=true,kind="normal"}={}) {
   send.disabled=true;typing.style.display="block";setup.style.display="none";
   let errorCard=null;
   try {
-    const candidate=[...history,{role:"user",content:text}].slice(-6);
+    const candidate=[...history,{role:"user",content:text}].slice(-6);\n    while(candidate.length && candidate[0].role!=="user") candidate.shift();
     const startedAt=performance.now();
     let firstTokenAt=null, answer="", data={};
     const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({messages:candidate})});
