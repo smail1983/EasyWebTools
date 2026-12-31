@@ -37,9 +37,9 @@ footer{text-align:center;color:#74829a;padding:20px;font-size:12px}
 <div class="composer"><form id="chatForm"><div class="image-tools"><button class="image-toggle" id="imageToggle" type="button" aria-pressed="false">🎨 طلب توليد صورة</button><select class="image-provider" id="imageProvider" aria-label="محرك توليد الصور" hidden><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="openrouter">OpenRouter</option></select><span class="image-hint" id="imageHint">التوليد لا يبدأ إلا عند تفعيل هذا الزر وإرسال طلب صورة.</span></div><div class="inputrow"><textarea id="prompt" rows="1" maxlength="4000" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" required></textarea><button class="send" id="send" type="submit" aria-label="إرسال">➤</button></div><div class="hint"><span>Enter للإرسال · Shift + Enter لسطر جديد</span><button class="clear" type="button" id="clear">محادثة جديدة ↻</button></div></form></div>
 </section>
 <div class="setup" id="setup">تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مرة أخرى، أو أعد المحاولة بعد قليل.</div>
-<p class="note">قد تختلف جودة الإجابات وتوفر الخدمة حسب النموذج المجاني وحدود الاستخدام. لا تشارك كلمات المرور أو المعلومات الشخصية الحساسة.</p>
+<p class="note">تنبيه الخصوصية: عند استخدام الدردشة، تُرسل رسائلك إلى مزود خدمة ذكاء اصطناعي خارجي لمعالجتها وإعداد الرد. لا ترسل كلمات المرور أو المفاتيح السرية أو المعلومات الحساسة. <a href="/privacy.html" style="color:#b9caff;text-decoration:underline">اقرأ سياسة الخصوصية</a>.</p>
 </main>
-<footer>© 2026 EasyWebTools · AI Assistant</footer>
+<footer>© 2026 EasyWebTools · AI Assistant · <a href="/privacy.html" style="text-decoration:underline;color:#b9caff">سياسة الخصوصية</a></footer>
 <script>
 const API_URL = "https://easywebtools-ai-api.smail1smail123smail.workers.dev/api/chat";
 const API_IMAGE_URL = API_URL.replace(/\/api\/chat$/, "/api/image");
