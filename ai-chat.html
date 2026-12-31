@@ -80,14 +80,38 @@ async function sendChat(text,{displayUser=true,kind="normal"}={}) {
   send.disabled=true;typing.style.display="block";setup.style.display="none";
   let errorCard=null;
   try {
-    const candidate=[...history,{role:"user",content:text}];
-    const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:candidate.slice(-12)})});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(data.error||`تعذر الاتصال بالخدمة (HTTP ${response.status}).`);
-    const answer=typeof data.reply==="string"?data.reply.trim():"";
-    if(!answer) throw new Error("لم يصل رد نصي من النموذج. حاول مرة أخرى.");
+    const candidate=[...history,{role:"user",content:text}].slice(-6);
+    const startedAt=performance.now();
+    let firstTokenAt=null, answer="", data={};
+    const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Accept":"text/event-stream"},body:JSON.stringify({messages:candidate})});
+    if(!response.ok) { const err=await response.json().catch(()=>({})); throw new Error(err.error||`تعذر الاتصال بالخدمة (HTTP ${response.status}).`); }
+    const body=addMessage("assistant","");
+    const reader=response.body?.getReader();
+    if(!reader) throw new Error("المتصفح لا يدعم استقبال البث المباشر.");
+    const decoder=new TextDecoder();
+    let buffer="";
+    while(true){
+      const {value,done}=await reader.read();
+      if(done) break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split("\\n"); buffer=lines.pop()||"";
+      for(const line of lines){
+        if(!line.startsWith("data:")) continue;
+        const raw=line.slice(5).trim(); if(!raw) continue;
+        let event; try{event=JSON.parse(raw)}catch{continue}
+        if(event.delta){
+          if(firstTokenAt===null){firstTokenAt=performance.now();typing.textContent="يكتب الآن…";}
+          answer+=event.delta; body.textContent=answer; messages.scrollTop=messages.scrollHeight;
+        } else if(event.done){data=event;}
+        else if(event.error){throw new Error(event.error);}
+      }
+    }
+    if(!answer.trim()) throw new Error("لم يصل رد نصي من النموذج. حاول مرة أخرى.");
     history=[...candidate,{role:"assistant",content:answer}];
-    const body=addMessage("assistant",answer);
+    const timings=document.createElement("small");
+    timings.textContent="أول كلمة: "+((firstTokenAt??performance.now())-startedAt).toFixed(0)+" ms · الإجابة كاملة: "+(performance.now()-startedAt).toFixed(0)+" ms";
+    body.parentElement.appendChild(timings);
+    const copy=document.createElement("button");copy.type="button";copy.className="copy-btn";copy.textContent="نسخ الإجابة";copy.addEventListener("click",()=>copyAssistantText(answer,copy));body.parentElement.appendChild(copy);
     if(data.truncated) {
       const actions=document.createElement("div");actions.className="msg-actions";
       const more=document.createElement("button");more.type="button";more.className="action-btn";more.textContent="أكمل";
